@@ -4,6 +4,19 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.9.2
+
+**Date:** 2026-11-29
+**Previous release:** v0.9.1
+
+No command or flag is added or changed.
+
+### Changed
+
+- Built on go-openadr v0.9.1 (was v0.9.0) (go-openadr RELEASE.md, v0.9.1). Its fix makes `Duration.TimeDuration` exact past 2^53 ns; openadrctl does not call `TimeDuration` or `AddTo`, so nothing changes in the tool's output.
+
+---
+
 ## v0.9.1
 
 **Date:** 2026-11-16
