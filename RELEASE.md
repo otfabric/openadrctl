@@ -4,6 +4,21 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.9.3
+
+**Date:** 2026-11-30
+**Previous release:** v0.9.2
+
+No command, flag, exit code or JSON output is added or changed.
+
+### Changed
+
+- Built on go-openadr v0.10.0 (was v0.9.1) (go-openadr RELEASE.md, v0.10.0). Its new decision points and facts (`server.Config.Authorizer`, `OnAuthorization`, `OnRequestDone`, `webhook.Handler.Authorize` and `OnNotification`, `auth.IssuerConfig.OnToken`) are not set by `vtn start` or `listen`, so the VTN and the webhook listener allow and answer as with v0.9.2.
+- `vtn start`: a request whose token is accepted after the client went away is answered 503 and has no effect, where it could take effect late before. The records of `--log-requests`, notifications and sockets are the same; go-openadr now calls the VTN's `Metrics` on a goroutine of its own while the request waits, one goroutine per call.
+- The release workflow uses otfabric/.github `go-binary-release.yml` v3.9.0, which refuses draft release notes.
+
+---
+
 ## v0.9.2
 
 **Date:** 2026-11-29
