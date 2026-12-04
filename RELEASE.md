@@ -4,6 +4,28 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.9.4
+
+**Date:** 2026-12-04
+**Previous release:** v0.9.3
+
+A dependency update. No command, flag, exit code or JSON output is added or changed.
+
+### Changed
+
+- Built on go-openadr v0.11.0 (was v0.10.0), with its reliability fixes (go-openadr RELEASE.md, v0.11.0, which also holds the changes of v0.10.1). Among them, the VTN no longer holds one server-wide lock across every store write: a write reserves only what it reads and writes, so writes of different objects are stored at the same time. Its `### Breaking` entries concern an application's own `storage.Store`, which openadrctl does not have: `vtn start` uses go-openadr's memory and file stores, which are safe for concurrent use and implement the new `storage.Conditional`.
+- `vtn start`: a write that needs what another write is changing (an update or delete of the same object, a resource of the same ven, a subscription of the same client) waits for it. One that has waited until a second before its minute ends is now answered `503` and has no effect (`unavailable`, exit 6, for the client commands; `--retries` sends it again). Before, it waited until the other write ended or the client went away. The request's context now ends a tenth of the request's limit, a second at most, before that limit, so that the answer still reaches the client (docs/server-config.md).
+
+### Tests
+
+- `TestWriteThatWaitsIsAnsweredWithinItsLimit` (`cmd/vtn`): while one update of a program is held in the store, a second update of it through the handler of `vtn start` is answered 503 within the request's limit. With the previous handler it got no answer until the client gave up. `TestRequestContextEndsBeforeItsLimit` checks the deadline of the request's context.
+
+### Verification
+
+- `make check`; `govulncheck ./...`: no vulnerabilities found.
+
+---
+
 ## v0.9.3
 
 **Date:** 2026-11-30
