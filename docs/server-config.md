@@ -80,6 +80,13 @@ are closed, with a `log` record:
 No request the VTN serves needs that long: the slowest, a subscription whose
 callbacks the VTN checks before it answers, takes at most 40 seconds.
 
+Writes of different objects are stored at the same time. A write that needs
+what another write is changing (an update or delete of the same object, a
+resource of the same ven, a subscription of the same client) waits for it.
+One that has waited until a second before its minute ends is answered `503`
+and has no effect. The client commands report it as `unavailable` (exit 6),
+and `--retries` sends it again.
+
 ## The seed file
 
 `openadrctl vtn generate-config` writes the example seed (to stdout, or

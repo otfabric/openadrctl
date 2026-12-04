@@ -484,14 +484,28 @@ var (
 // withDeadlines gives each request limit to arrive and to be answered. A
 // WebSocket takes its connection over, and go-openadr clears these
 // deadlines then: the stream has its own pings and pongs.
+//
+// The request's context ends answerTime(limit) before that. go-openadr
+// gives up on what waits for the context, such as a write that waits for
+// another write of the same object (answered 503), and the answer then
+// still has time to reach the client. Without it such a write waited until
+// the other one ended or the client went away.
 func withDeadlines(h http.Handler, limit time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rc := http.NewResponseController(w)
 		end := time.Now().Add(limit)
 		_ = rc.SetReadDeadline(end)
 		_ = rc.SetWriteDeadline(end)
-		h.ServeHTTP(w, r)
+		ctx, cancel := context.WithDeadline(r.Context(), end.Add(-answerTime(limit)))
+		defer cancel()
+		h.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// answerTime is what a request keeps of its limit to be answered once its
+// context has ended: a tenth of the limit, a second at most.
+func answerTime(limit time.Duration) time.Duration {
+	return min(limit/10, time.Second)
 }
 
 // advertise announces the VTN with DNS-SD at the address clients reach it
