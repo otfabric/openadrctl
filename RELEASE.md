@@ -4,6 +4,42 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.10.0
+
+**Date:** 2026-12-05
+**Previous release:** v0.9.5
+
+A create, update or delete whose outcome is not known now says so. This changes one exit code, for some answers to commands that change the VTN. Reads are unchanged.
+
+### Breaking
+
+- **`outcome_unknown` (exit 5) for every create, update or delete whose outcome is not known.**
+  - Covered: a `500`, `502`, `504` or other 5xx except `501` and `503`, and a connection lost after the request was sent. Before, these were `unavailable` or `server_error` (exit 6), or `transport_connect_failed` (exit 4).
+  - The VTN may have carried out such a request. go-openadr documents a 5xx as "may or may not have been carried out" (`openadr.ErrServer`), and a `503` as not carried out. Its client treats a request as possibly carried out unless the connection was never made.
+  - `outcome_unknown` already covered a write with no answer in time. It now covers every case of this kind, and `openadr` keeps the status and problem of an answer.
+  - Unchanged:
+    - a `503` (`unavailable`, exit 6);
+    - a `501` (`not_implemented`, exit 6);
+    - a connection that was never made (exit 4);
+    - every read, including the read an update makes first (`unavailable` or `server_error`, exit 6; `transport_connect_failed`, exit 4).
+  - A write whose connection timed out before it was made is now `request_timeout`, not `outcome_unknown`. Both exit 5.
+  - Who notices: scripts that send a create, update or delete again when it exits 6, or 4, with these answers. A create sent again after a `504` can make a second object. Get or list first, as for exit 5 before.
+
+### Tests
+
+- `internal/conn`: `TestClassifyOutcomeByMethod`, a table of GET, POST, PUT and DELETE against 500, 502, 503, 504, 501, 409, 429, a connection lost or reset, a connection refused and timeouts, with and without a command that changes the VTN. `TestOutcomeUnknownKeepsTheAnswer` covers the status, the problem and the message.
+- `cmd`: `TestOutcomeUnknownByCommand` runs `programs create`, `update`, `delete`, `get` and `list` against a VTN that answers 500, 502, 503 or 504, or ends the connection, and checks the exit code and `error.code`.
+
+### Documentation
+
+- docs/exitcodes.md: exit 5 and `outcome_unknown`, `unavailable` and `server_error` for commands that change the VTN, and "Commands that change the VTN". README.md (the FAQ on a create that timed out) and docs/server-config.md (a `504` to a write).
+
+### Verification
+
+- `make check`.
+
+---
+
 ## v0.9.5
 
 **Date:** 2026-12-05

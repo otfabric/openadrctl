@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -44,8 +45,11 @@ type Problem struct {
 }
 
 // Classify maps what a call to a VTN returned to a typed error of the tool.
-// write says whether the call may have changed the VTN, which turns a
-// timeout into an unknown outcome.
+// write says whether the call may have changed the VTN. Then a failure that
+// does not show whether the VTN carried out a request that changes state
+// (POST, PUT, DELETE) is an unknown outcome (CodeOutcomeUnknown): no answer
+// in time, a connection lost once the request was sent, and a 5xx other
+// than 501 and 503. A request that reads keeps its code.
 //
 // The message of the error it makes is safe to print: what a VTN, a token
 // endpoint or a peer put in it (a problem's detail, an error_description)
@@ -155,9 +159,9 @@ func classify(err error, write bool) error {
 		}
 		return errs.New(errs.KindNegative, code, "the token endpoint refused the client: "+strings.TrimPrefix(tokErr.Error(), "openadr: "), err).WithDetail(d)
 	case errors.As(err, &apiErr):
-		return apiError(err, apiErr)
+		return apiError(err, apiErr, write && mayHaveActed(err) && uncertain(apiErr))
 	case errors.Is(err, openadr.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
-		if write {
+		if write && mayHaveActed(err) {
 			return errs.New(errs.KindTimeout, errs.CodeOutcomeUnknown, "no answer in time; the VTN may have carried out the request, which is not sent again: "+short(err), err)
 		}
 		return errs.New(errs.KindTimeout, errs.CodeRequestTimeout, "no answer in time: "+short(err), err)
@@ -181,10 +185,41 @@ func classify(err error, write bool) error {
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return classify(fmt.Errorf("%w: %w", openadr.ErrTimeout, err), write)
 	}
+	if write && mayHaveActed(err) {
+		return errs.New(errs.KindTimeout, errs.CodeOutcomeUnknown, "the connection was lost after the request was sent; the VTN may have carried it out: check before you send it again: "+short(err), err)
+	}
 	return errs.New(errs.KindTransport, errs.CodeTransportConnectFailed, short(err), err)
 }
 
-func apiError(err error, e *openadr.Error) error {
+// mayHaveActed reports whether a request that failed with err may have
+// reached the VTN and changed it, as go-openadr's client decides which
+// requests it may send again (client.RetryPolicy): one that changes state
+// (not GET or HEAD), unless the connection to the VTN was never made. A
+// failure that does not say which request it was is taken to be of the
+// request that changes state.
+func mayHaveActed(err error) bool {
+	method := ""
+	if e, ok := errors.AsType[*openadr.Error](err); ok {
+		method = e.Method
+	} else if e, ok := errors.AsType[*url.Error](err); ok {
+		method = strings.ToUpper(e.Op)
+	}
+	if method == http.MethodGet || method == http.MethodHead {
+		return false
+	}
+	op, ok := errors.AsType[*net.OpError](err)
+	return !ok || op.Op != "dial"
+}
+
+// uncertain reports whether an answer leaves open whether the VTN carried
+// out the request: a 5xx (openadr.ErrServer: "the request may or may not
+// have been carried out"), but not a 501, an operation the VTN does not
+// have, nor a 503, which go-openadr documents as a request not carried out.
+func uncertain(e *openadr.Error) bool {
+	return errors.Is(e, openadr.ErrServer) && !errors.Is(e, openadr.ErrNotImplemented) && e.StatusCode != http.StatusServiceUnavailable
+}
+
+func apiError(err error, e *openadr.Error, unknown bool) error {
 	d := HTTPDetail{Method: e.Method, Path: e.Path, Status: e.StatusCode}
 	if e.Problem != (openadr.Problem{}) {
 		p := Problem(e.Problem)
@@ -219,6 +254,10 @@ func apiError(err error, e *openadr.Error) error {
 		msg += ": " + e.Problem.Detail
 	} else if e.Problem.Title != "" && e.Problem.Title != http.StatusText(e.StatusCode) {
 		msg += ": " + e.Problem.Title
+	}
+	if unknown {
+		msg += " (the VTN may have carried out the request: check before you send it again)"
+		return errs.New(errs.KindTimeout, errs.CodeOutcomeUnknown, msg, err).WithDetail(d)
 	}
 	switch code {
 	case errs.CodeUnauthorized:

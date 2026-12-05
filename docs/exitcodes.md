@@ -11,7 +11,7 @@ modbusctl, …).
 | 2 | `usage` | The command line is wrong: an unknown command or flag, a missing argument, a change that needs `--yes` without it |
 | 3 | `invalid_input` | Nothing was sent: a flag, file, certificate, seed or object is invalid; `validate` found an invalid object |
 | 4 | `transport` | No conversation with the peer: the connection was refused, the TLS handshake failed, a port could not be opened, a WebSocket or MQTT broker could not be reached |
-| 5 | `timeout` | No answer in `--timeout` |
+| 5 | `timeout` | No answer in `--timeout`; or, for a create, update or delete, an answer that does not show whether the VTN carried it out (`outcome_unknown`) |
 | 6 | `refused` | The VTN answered with an HTTP error (4xx or 5xx), or its token endpoint refused the client; the `openadr` object has the status and the VTN's problem object |
 | 6 | `protocol` | The VTN broke the protocol: an answer that does not decode as OpenADR 3.1.0, a token endpoint that issues no bearer token |
 | 7 | | Partial success: some of the work was done. No command of openadrctl returns it today; it keeps this meaning |
@@ -81,8 +81,8 @@ escaped as the message is and cut after 1024 bytes.
 | `usage` | `invalid_input` (what the command-line parser rejects), `confirmation_required` (`events create`, `events update` and every `delete` without `--yes`) |
 | `invalid_input` | `invalid_input` (also a file or stdin of more than 16 MiB: an object, a `--csv`; a `--value` or `--attribute` value written as a decimal too large for a number, such as `1e400`), `invalid_format` (`--format`), `invalid_url` (`--url`, `--token-url` that is not an http or https URL, `--public-url`, `--callback-url`, `--broker`, `--mqtt`), `invalid_flag_combination` (`--value` and `--csv`, `--tls-cert` without `--tls-key`, `--callback-url` and `--websocket`, …), `invalid_config` (a seed that does not load or validate, or is larger than 16 MiB, a seed without clients and without `--anonymous`, a `--store` that does not open), `invalid_object` (an object that breaks the OpenADR schema: `validate`, and every create and update before it sends), `not_in_revision` (an operation the revision of `--spec` does not have: notifiers, MQTT topics and resource groups with `--spec 3.0.1`; nothing is sent), `invalid_certificate` (a certificate, key or CA file that does not load; `vtn start` also refuses a `--tls-cert` or `--tls-key` larger than 16 MiB), `input_file_open_failed`, `input_decode_failed` (a file that is not JSON, a property OpenADR 3.1.0 does not have, a CSV that does not parse), `output_file_create_failed` (`vtn generate-config --output` of a file that exists, without `--force`) |
 | `transport` | `transport_connect_failed` (no TCP connection, a broker that never accepted the subscription, a broker that refused the login of `listen --via mqtt`, also after a reconnect), `transport_tls_failed` (a certificate either end refused), `connection_lost` (a WebSocket that did not open), `listen_failed` (`vtn start --listen`, `listen --listen`) |
-| `timeout` | `request_timeout` (no answer to a request that changes nothing, or one that was never sent because no token could be had), `outcome_unknown` (no answer to a request that may have changed the VTN: it was **not** sent again, also with `--retries`; check before you resend) |
-| `refused` | `bad_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `too_many_requests` (429), `not_implemented` (501, or no MQTT broker announced), `unavailable` (502, 503, 504), `server_error` (other 5xx), `http_error` (any other status), `token_refused` (the token endpoint refused the credentials) |
+| `timeout` | `request_timeout` (no answer to a request that changes nothing, or one that was never sent: no token could be had, or no connection was made in time), `outcome_unknown` (a create, update or delete whose outcome is not known: no answer in time, a connection lost once the request was sent, or a 500, 502, 504 or other 5xx but 501 and 503; the VTN may have carried it out, so check before you resend; `openadr` has the status and problem of an answer) |
+| `refused` | `bad_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `too_many_requests` (429), `not_implemented` (501, or no MQTT broker announced), `unavailable` (502, 503, 504; for a create, update or delete only 503: see `outcome_unknown`), `server_error` (other 5xx; for a create, update or delete: `outcome_unknown`), `http_error` (any other status), `token_refused` (the token endpoint refused the credentials) |
 | `protocol` | `invalid_response` (an answer that does not decode; a token endpoint that issues no bearer token, or one with characters a bearer token does not have; a token endpoint `GET /auth/server` names that is not an http or https URL, or not https for a VTN reached over https; more than 10 redirects; a search that returns more than `--max-objects` objects, or more than the 1000000 objects or 1 GiB of them as JSON that a search keeps; for `listen`, a subscription created without a valid ID, a broker announced in `GET /notifiers` that is not an `mqtt://` or `mqtts://` URL, a set of topics the VTN names no topic for, and a broker without TLS announced for a login with the client's token by a VTN reached over https) |
 | `output` | `json_encode_failed`, `table_render_failed`, `output_write_failed`, `output_file_write_failed` |
 | `internal` | `internal_unexpected` |
@@ -132,9 +132,17 @@ OpenADR 3.1.0 does not have, exits 3 with `input_decode_failed`.
 
 Creates, updates and deletes send their request once, unless `--retries`
 allows another attempt for what one can cure (no answer, 429,
-502–504). A create (POST) that got no answer is never sent again: it exits 5
-with `outcome_unknown`, and the VTN may have created the object. List before
-you resend. An update or delete is the same each time, and is retried.
+502–504). A create (POST) that got no answer, or a 502 or 504, is never sent
+again; an update or delete is the same each time, and is retried.
+
+When the last attempt leaves open whether the VTN carried out the request,
+the command exits 5 with `outcome_unknown`: no answer in time, a connection
+lost once the request was sent, or a 500, 502, 504 or other 5xx but 501 and
+503. The VTN may have created, changed or deleted the object: get or list it
+before you send the request again. A 503 was not carried out (`unavailable`,
+exit 6), and a connection that was never made sent nothing (exit 4). A read
+keeps `unavailable` and `server_error` (exit 6), including the read an update
+makes first.
 
 Events need `--yes` to be created or changed, and every object needs it to
 be deleted: exit 2 with `confirmation_required` otherwise. `--dry-run` shows
