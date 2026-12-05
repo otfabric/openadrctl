@@ -4,6 +4,40 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.9.5
+
+**Date:** 2026-12-05
+**Previous release:** v0.9.4
+
+A dependency update. No command, flag, exit code or JSON output is added or changed.
+
+### Security
+
+- Built on go-openadr v0.13.0 (was v0.11.0). go-openadr v0.12.0 fixes three advisories in the VTN that `vtn start` runs; go-openadr v0.11.0 and earlier are affected:
+  - [GHSA-2p4m-p7q3-4g39](https://github.com/otfabric/go-openadr/security/advisories/GHSA-2p4m-p7q3-4g39) (medium): one client can stop or delay notifications to every other subscriber.
+  - [GHSA-6m3c-jfhw-4c76](https://github.com/otfabric/go-openadr/security/advisories/GHSA-6m3c-jfhw-4c76) (medium): a store write that takes time holds other clients' writes.
+  - [GHSA-mpr2-823x-gh7w](https://github.com/otfabric/go-openadr/security/advisories/GHSA-mpr2-823x-gh7w) (low): notifications of two writes to one object can reach subscribers in reverse order.
+
+### Changed
+
+- `vtn start`, from go-openadr v0.12.0 (its RELEASE.md has the details):
+  - A write that waits for another write of the same object is answered `503` after 5 seconds, where it waited until a second before its request's minute ended. At most 16 writes wait for one object; one more is answered `503` at once.
+  - A write whose store has not answered within 10 seconds is answered `504`, and may still take effect. The memory and file stores of `vtn start` answer long before.
+  - A write is answered before its notifications are sent. They follow on the VTN's own goroutines, in the order of the writes of each object, and one client's notifications no longer hold up another's.
+  - Stopping no longer waits without bound for the VTN's outbox and WebSockets: it gives up on them after 5 seconds.
+- `vtn start`, from go-openadr v0.13.0: webhook notifications are posted by 8 workers, where there were 4. `vtn start` does not set the number, so it takes go-openadr's default; one client's webhooks still have one worker at a time.
+- The client commands report a `502`, `503` or `504` as `unavailable` (exit 6), as before, and `--retries` never sends a create answered `504` again: the VTN may have created the object.
+
+### Documentation
+
+- docs/server-config.md: how long a write waits for another, the `504` of a store that does not answer, and that notifications follow the answer. docs/exitcodes.md: `unavailable` is 502, 503 or 504.
+
+### Verification
+
+- `make check`; `govulncheck ./...`: no vulnerabilities found.
+
+---
+
 ## v0.9.4
 
 **Date:** 2026-12-04

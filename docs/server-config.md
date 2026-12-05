@@ -82,10 +82,19 @@ callbacks the VTN checks before it answers, takes at most 40 seconds.
 
 Writes of different objects are stored at the same time. A write that needs
 what another write is changing (an update or delete of the same object, a
-resource of the same ven, a subscription of the same client) waits for it.
-One that has waited until a second before its minute ends is answered `503`
-and has no effect. The client commands report it as `unavailable` (exit 6),
-and `--retries` sends it again.
+resource of the same ven, a subscription of the same client) waits for it,
+for at most 5 seconds; then it is answered `503` and has no effect. At most
+16 writes wait for one object, and one more is answered `503` at once. A
+write whose store has not answered within 10 seconds is answered `504`, and
+may still take effect; the memory and file stores answer long before. The
+client commands report both as `unavailable` (exit 6). `--retries` sends a
+write answered `503` again, and one answered `504` too unless it is a
+create.
+
+A write is answered before its notifications are sent: they follow on the
+VTN's own goroutines, in the order of the writes of each object. Webhook
+notifications are posted by 8 workers, and one client's webhooks have one
+of them at a time.
 
 ## The seed file
 
