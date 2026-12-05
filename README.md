@@ -406,9 +406,10 @@ the VTN, if the VTN offers it), or poll with `events watch`.
 
 ### A create timed out. Did it happen?
 
-Perhaps: a request that changes the VTN and gets no answer exits 5 with
-`outcome_unknown`, and is never sent again, also with `--retries`. List the
-objects before you send it again.
+Perhaps: a create, update or delete whose outcome is not known (no answer, a
+connection lost once it was sent, a 500, 502 or 504) exits 5 with
+`outcome_unknown`. A create is never sent again then, also with `--retries`.
+Get or list the objects before you send it again.
 
 ### Can I turn off TLS verification?
 
