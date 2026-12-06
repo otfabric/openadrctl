@@ -78,7 +78,10 @@ are closed, with a `log` record:
 | A WebSocket | None of these once it is open: its pings keep it |
 
 No request the VTN serves needs that long: the slowest, a subscription whose
-callbacks the VTN checks before it answers, takes at most 40 seconds.
+callbacks the VTN checks before it answers, takes at most 10 seconds. The
+callbacks of one subscription are checked within 10 seconds together; when
+they have not all answered by then, the subscription is answered `503` and
+not stored, and the client commands report it as `unavailable` (exit 6).
 
 Writes of different objects are stored at the same time. A write that needs
 what another write is changing (an update or delete of the same object, a
