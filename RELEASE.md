@@ -4,6 +4,29 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.10.1
+
+**Date:** 2026-12-06
+**Previous release:** v0.10.0
+
+A dependency update. No command, flag, exit code or JSON output is added or changed.
+
+### Changed
+
+- Built on go-openadr v0.14.0 (was v0.13.0). What `vtn start` does differently, from go-openadr v0.14.0 (its RELEASE.md has the details):
+  - The callbacks of a subscription with webhooks are checked within 10 seconds together, where a subscription could take up to 40 seconds. A subscription whose callbacks have not all answered by then is answered `503` and not stored; the client commands report it as `unavailable` (exit 6).
+  - The token validation and the `--rate` limit are decided within 10 seconds, or the request is answered `503`. Those of `vtn start` decide long before.
+
+### Documentation
+
+- docs/server-config.md: the callbacks of a subscription are checked within 10 seconds, and a subscription whose callbacks have not all answered by then is answered `503`.
+
+### Verification
+
+- `make check`; `govulncheck ./...`: no vulnerabilities found.
+
+---
+
 ## v0.10.0
 
 **Date:** 2026-12-05
