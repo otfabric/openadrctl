@@ -4,6 +4,26 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.10.2
+
+**Date:** 2026-12-13
+**Previous release:** v0.10.1
+
+A dependency update. No command, flag, exit code or JSON output is added or changed.
+
+### Changed
+
+- Built on go-openadr v0.16.0 (was v0.14.0), through v0.15.0. What changes underneath, from go-openadr's RELEASE.md:
+  - v0.15.0 adds a token source for the MQTT broker's login (`mqtt.Broker.Tokens`). `listen --via mqtt` keeps its own renewal of the client's token, which works as before.
+  - v0.16.0 (policy 1.11, OBS-R03) delivers the connect and disconnect reports of the MQTT and WebSocket subscribers on a goroutine of their own, apart from the log entries. `listen` reads both through one locked state that its loop polls, so what it prints and the exit codes it ends with are unchanged.
+
+### Verification
+
+- `make check`: coverage 95.4% (minimum 85%), lint 0 issues; `govulncheck`: no vulnerabilities found.
+- `scripts/interop.sh` against OpenLEADR (openadr-interop v0.8.2): 25 checks passed. `scripts/interop301.sh` against OpenLEADR v0.1.4 (openadr-interop v0.8.2): 37 checks passed.
+
+---
+
 ## v0.10.1
 
 **Date:** 2026-12-06
