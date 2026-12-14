@@ -4,6 +4,27 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.10.3
+
+**Date:** 2026-12-14
+**Previous release:** v0.10.2
+
+The interop scripts move to openadr-interop v0.8.7. No command, flag, exit code or JSON output is added or changed, and the binary is built from the same code as v0.10.2.
+
+### Changed
+
+- `scripts/interop.sh` and `scripts/interop301.sh` default to openadr-interop v0.8.7 (were v0.8.2). Its reference images are those of v0.8.2 rebuilt under new versions: OpenLEADR v0.2.8 and v0.1.4 and the fixtures do not change.
+
+### Verification
+
+- `scripts/interop.sh` against OpenLEADR v0.2.8 (openadr-interop v0.8.7): 25 checks passed. `scripts/interop301.sh` against OpenLEADR v0.1.4 (openadr-interop v0.8.7): 37 checks passed.
+
+### Documentation
+
+- README.md names openadr-interop v0.8.7.
+
+---
+
 ## v0.10.2
 
 **Date:** 2026-12-13
