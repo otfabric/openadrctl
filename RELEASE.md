@@ -4,6 +4,23 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.10.6
+
+**Date:** 2026-12-14
+**Previous release:** v0.10.5
+
+A dependency update. No command, flag, exit code or JSON output is added or changed.
+
+### Changed
+
+- Built on go-openadr v0.16.2 (was v0.16.1). From go-openadr's RELEASE.md: v0.16.2 moves its interop suite to openadr-interop v0.8.8, and the library does not change.
+
+### Verification
+
+- `make check`: coverage 95.4% (minimum 85%), lint 0 issues; `govulncheck`: no vulnerabilities found.
+
+---
+
 ## v0.10.5
 
 **Date:** 2026-12-14
