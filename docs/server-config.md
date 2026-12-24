@@ -89,7 +89,9 @@ resource of the same ven, a subscription of the same client) waits for it,
 for at most 5 seconds; then it is answered `503` and has no effect. At most
 16 writes wait for one object, and one more is answered `503` at once. A
 write whose store has not answered within 10 seconds is answered `504`, and
-may still take effect; the memory and file stores answer long before. The
+may still take effect; the memory and file stores answer long before. While
+2 such writes of one client have not returned, its other writes are answered
+`503` at once; those of other clients are stored. The
 client commands report a `503` as `unavailable` (exit 6) and a `504` to a
 create, update or delete as `outcome_unknown` (exit 5). `--retries` sends a
 write answered `503` again, and one answered `504` too unless it is a
