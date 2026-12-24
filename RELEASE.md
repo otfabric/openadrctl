@@ -4,6 +4,25 @@ Releases are cut with the `Release` workflow (semantic versioning, annotated
 tag, GitHub release with binaries for every platform). The section of the
 version below, up to the `---` that ends it, is the release's notes.
 
+## v0.10.7
+
+**Date:** 2026-12-24
+**Previous release:** v0.10.6
+
+A dependency update. No command, flag, exit code or JSON output is added or changed.
+
+### Changed
+
+- Built on go-openadr v0.17.0 (was v0.16.2). From go-openadr's RELEASE.md: each client has a share of the store calls and webhook requests that were given up on and still run, and a request that returns as it is given up on no longer blocks its webhook host. `openadrctl vtn` sends webhooks with the library's own client, which ends with its context, and its memory and file stores answer long before their 10 seconds. Only when the disk of a file store does not answer does one client see a difference: its writes are answered `503` after 2 that were answered `504`, where it was after 16.
+- The interop scripts default to openadr-interop v0.8.9 (OpenLEADR v0.2.9).
+
+### Verification
+
+- `make check`: coverage 95.4% (minimum 85%), lint 0 issues; `govulncheck`: no vulnerabilities found.
+- `scripts/interop.sh` (OpenLEADR v0.2.9) and `scripts/interop301.sh` (OpenLEADR v0.1.4) of openadr-interop v0.8.9 pass.
+
+---
+
 ## v0.10.6
 
 **Date:** 2026-12-14
